@@ -1,0 +1,14 @@
+services:
+  inventory-db:
+    environment:
+      POSTGRES_DB: inventory_test
+  inventory:
+    environment:
+      DATABASE: Host=inventory-db;Database=inventory_test;Username=shop;Password=${SHOP_PASSWORD}
+  checks:
+    build: {context: ., args: {SERVICE: Checks}}
+    environment:
+      DATABASE: Host=inventory-db;Database=inventory_test;Username=shop;Password=${SHOP_PASSWORD}
+      INVENTORY_URL: http://inventory:8080
+      ORDERS_URL: http://orders:8080
+      BROKER: amqp://shop:${SHOP_PASSWORD}@broker
