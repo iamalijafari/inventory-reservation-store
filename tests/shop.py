@@ -24,8 +24,29 @@ with sync_playwright() as p:
     mobile.get_by_role("button", name="Reserve journal").click()
     expect(mobile.locator("#message")).to_contain_text("Connection interrupted")
     mobile.unroute("**/attempts")
+    submissions = []
+    reads = []
+    mobile.on("request", lambda req: submissions.append(req.post_data_json["attemptId"])
+              if req.method == "POST" and req.url.endswith("/attempts") else None)
+
+    def pending(route):
+        reads.append(route.request.url)
+        route.fulfill(json={"status": "pending"})
+
+    # Hold the status response pending while the real Orders submission completes.
+    mobile.route("**/attempts/*", pending)
     mobile.get_by_role("button", name="Try again").click()
+    check = mobile.get_by_role("button", name="Check again")
+    expect(check).to_be_visible(timeout=10000)
+    assert len(submissions) == 1 and len(reads) == 8
+    assert all(path.endswith("/" + submissions[0]) for path in reads)
+    mobile.wait_for_timeout(650)
+    assert len(reads) == 8
+    mobile.unroute("**/attempts/*")
+    check.click()
     expect(mobile.locator("#message")).to_contain_text("Reserved 3")
+    assert len(submissions) == 1
+    print("PASS bounded pending polling and GET-only Check again for original attempt")
     expect(mobile.locator("#stock")).to_have_text("Sold out")
     desktop.get_by_role("button", name="Reserve journal").click()
     expect(desktop.locator("#message")).to_contain_text("Another shopper")

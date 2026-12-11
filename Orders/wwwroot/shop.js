@@ -26,16 +26,29 @@ async function update() {
   if (working) return;
   working = true;
   controls();
-  let failed = false;
+  let showRetry = false;
   try {
     if (attempt) {
       message.textContent = "Reserving your journal…";
-      await json("/attempts", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(attempt)});
+      if (!attempt.accepted) {
+        const {attemptId, productId, quantity} = attempt;
+        await json("/attempts", {method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({attemptId, productId, quantity})});
+        attempt.accepted = true;
+        sessionStorage.setItem("orchard-attempt", JSON.stringify(attempt));
+      }
       let result;
-      do {
+      for (let poll = 0; poll < 8; poll++) {
         result = await json("/attempts/" + attempt.attemptId);
-        if (result.status === "pending") await new Promise(resolve => setTimeout(resolve, 450));
-      } while (result.status === "pending");
+        if (result.status !== "pending") break;
+        if (poll < 7) await new Promise(resolve => setTimeout(resolve, 450));
+      }
+      if (result.status === "pending") {
+        message.textContent = "Your reservation is still pending. Check again for an update.";
+        stock.textContent = "Awaiting reservation result";
+        showRetry = true;
+        return;
+      }
       message.textContent = result.status === "reserved"
         ? "Reserved " + result.quantity + ". Your reference is " + result.reservationId + "."
         : "Another shopper reserved the remaining stock. Availability has been updated.";
@@ -44,13 +57,14 @@ async function update() {
     }
     await refresh();
   } catch {
-    failed = true;
+    showRetry = true;
     if (!attempt) stock.textContent = "Availability unavailable. Try again.";
     else message.textContent = "Connection interrupted. Try again to check the same reservation.";
   } finally {
     working = false;
     controls();
-    retry.hidden = !failed;
+    retry.textContent = attempt?.accepted ? "Check again" : "Try again";
+    retry.hidden = !showRetry;
   }
 }
 document.querySelector("form").addEventListener("submit", event => {

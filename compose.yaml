@@ -21,6 +21,7 @@ services:
       POSTGRES_PASSWORD: ${SHOP_PASSWORD:?set SHOP_PASSWORD}
     volumes: [orders-data:/var/lib/postgresql/data]
   broker:
+    hostname: broker
     image: rabbitmq:4
     environment:
       RABBITMQ_DEFAULT_USER: shop
