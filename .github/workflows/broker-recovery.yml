@@ -1,0 +1,20 @@
+name: Verify broker replacement
+on:
+  push:
+    branches: [feature/inventory-reservation]
+    paths: [.github/workflows/broker-recovery.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f361881f0f1b298b5c70d80b7aa522d4d8a7ed2e
+          persist-credentials: false
+      - run: docker compose version
+      - run: python3 tests/recovery.py
