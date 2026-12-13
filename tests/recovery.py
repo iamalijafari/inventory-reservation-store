@@ -34,7 +34,7 @@ def until(label, condition):
             if condition():
                 print("PASS", label, flush=True)
                 return
-        except (URLError, TimeoutError, subprocess.CalledProcessError):
+        except (ConnectionResetError, URLError, TimeoutError, subprocess.CalledProcessError):
             pass
         time.sleep(1)
     raise RuntimeError("Timed out: " + label)
@@ -70,5 +70,12 @@ try:
     assert result["attemptId"] == attempt and result["quantity"] == 2 and result["reservationId"]
     assert read("/products/sample-001")["available"] == 1
     print("PASS", attempt, "reserved two units, one remaining")
+except Exception:
+    try:
+        logs = compose("logs", "--no-color", "--tail", "80", "orders", "inventory")
+        print(logs.replace(env["SHOP_PASSWORD"], "[redacted]"), flush=True)
+    except (OSError, subprocess.SubprocessError):
+        print("Compose service logs unavailable", flush=True)
+    raise
 finally:
     compose("down", "-v")
