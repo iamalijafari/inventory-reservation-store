@@ -1,6 +1,18 @@
 # Fold & Field
 
+[![Broker recovery CI](https://github.com/iamalijafari/inventory-reservation-store/actions/workflows/broker-recovery.yml/badge.svg?event=pull_request)](https://github.com/iamalijafari/inventory-reservation-store/actions/workflows/broker-recovery.yml)
+
 A small stationery storefront with a real reservation workflow. Orders serves the handcrafted storefront and accepts attempts. Inventory owns the stock ledger. Each ASP.NET Core service owns a PostgreSQL database. RabbitMQ carries reservation intents and outcomes.
+
+## Storefront demo
+
+Start with three journals in stock. Reserve the last three, and the storefront confirms the reservation and marks the product sold out.
+
+![Fold & Field desktop storefront with three journals available](docs/images/storefront.jpg)
+
+<img src="docs/images/reservation-sold-out.jpg" width="330" alt="Mobile storefront showing a successful three-journal reservation and sold-out inventory">
+
+The screenshots come from the running app. In a separate local test, ten parallel requests to the Inventory API competed for those three units: one returned `201 Created`, nine returned `409 insufficient_stock`, and available stock ended at zero. The [broker recovery check](https://github.com/iamalijafari/inventory-reservation-store/actions/runs/49948175151) independently verifies that an order completes after its queued message survives a RabbitMQ container replacement.
 
 ## Run the demo
 
