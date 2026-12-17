@@ -1,14 +1,24 @@
 name: Verify broker replacement
 on:
-  push:
-    branches: [feature/inventory-reservation]
-    paths: [.github/workflows/broker-recovery.yml]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/broker-recovery.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'compose*.yaml'
+      - 'Core/**'
+      - 'Inventory/**'
+      - 'Orders/**'
+      - 'tests/recovery.py'
 
 permissions:
   contents: read
 
 jobs:
   recovery:
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
