@@ -1,0 +1,30 @@
+name: Verify broker replacement
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/broker-recovery.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'compose*.yaml'
+      - 'Core/**'
+      - 'Inventory/**'
+      - 'Orders/**'
+      - 'tests/recovery.py'
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: docker compose version
+      - run: python3 tests/recovery.py

@@ -1,0 +1,50 @@
+x-db: &db
+  image: postgres:17
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U shop"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+services:
+  inventory-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: inventory
+      POSTGRES_PASSWORD: ${SHOP_PASSWORD:?set SHOP_PASSWORD}
+    volumes: [inventory-data:/var/lib/postgresql/data]
+  orders-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: ${SHOP_PASSWORD:?set SHOP_PASSWORD}
+    volumes: [orders-data:/var/lib/postgresql/data]
+  broker:
+    hostname: broker
+    image: rabbitmq:4
+    environment:
+      RABBITMQ_DEFAULT_USER: shop
+      RABBITMQ_DEFAULT_PASS: ${SHOP_PASSWORD}
+    volumes: [messages:/var/lib/rabbitmq]
+  inventory:
+    build: {context: ., args: {SERVICE: Inventory}}
+    depends_on:
+      inventory-db: {condition: service_healthy}
+    ports: ["127.0.0.1:5081:8080"]
+    environment:
+      DATABASE: Host=inventory-db;Database=inventory;Username=shop;Password=${SHOP_PASSWORD}
+      BROKER: amqp://shop:${SHOP_PASSWORD}@broker
+  orders:
+    build: {context: ., args: {SERVICE: Orders}}
+    depends_on:
+      orders-db: {condition: service_healthy}
+    ports: ["127.0.0.1:5080:8080"]
+    environment:
+      DATABASE: Host=orders-db;Database=orders;Username=shop;Password=${SHOP_PASSWORD}
+      BROKER: amqp://shop:${SHOP_PASSWORD}@broker
+      INVENTORY_URL: http://inventory:8080
+volumes:
+  inventory-data:
+  orders-data:
+  messages:
