@@ -22,11 +22,24 @@ async function refresh() {
   quantity.value = Math.max(1, Math.min(Number(quantity.value), available));
   stock.textContent = available ? available + " available" : "Sold out";
 }
-async function update() {
+let rejectedQuantity = null;
+
+function showFeedback(keyboardTarget) {
+  // Leave shoppers who navigated away during polling where they are.
+  const form = reserve.closest("form").getBoundingClientRect();
+  if (form.bottom < 0 || form.top > innerHeight) return;
+  if (keyboardTarget && document.activeElement === document.body) {
+    keyboardTarget.focus({preventScroll:true});
+  }
+  byId("feedback").scrollIntoView({block:"nearest", behavior:"instant"});
+}
+
+async function update({interactive = false, keyboard = false} = {}) {
   if (working) return;
   working = true;
   controls();
   let showRetry = false;
+  let keyboardTarget;
   try {
     if (attempt) {
       message.textContent = "Reserving your journal…";
@@ -49,15 +62,27 @@ async function update() {
         showRetry = true;
         return;
       }
-      message.textContent = result.status === "reserved"
-        ? "Reserved " + result.quantity + ". Your reference is " + result.reservationId + "."
-        : "Another shopper reserved the remaining stock. Availability has been updated.";
+      if (result.status === "reserved") {
+        message.textContent = "Reserved " + result.quantity + ". Your reference is " + result.reservationId + ".";
+      } else {
+        rejectedQuantity = attempt.quantity;
+        message.textContent = "Could not reserve " + rejectedQuantity + ". Checking availability…";
+      }
       attempt = null;
       sessionStorage.removeItem("orchard-attempt");
     }
     await refresh();
+    if (rejectedQuantity !== null) {
+      const reason = "Could not reserve " + rejectedQuantity + ". ";
+      message.textContent = reason + (available
+        ? available + " available now. Review the quantity (set to " + quantity.value + ") before reserving again."
+        : "Another shopper reserved the remaining stock. This journal is sold out.");
+      keyboardTarget = available ? quantity : message;
+      rejectedQuantity = null;
+    }
   } catch {
     showRetry = true;
+    if (rejectedQuantity !== null) message.textContent = "Could not reserve " + rejectedQuantity + ". Try again to refresh availability.";
     if (!attempt) stock.textContent = "Availability unavailable. Try again.";
     else message.textContent = "Connection interrupted. Try again to check the same reservation.";
   } finally {
@@ -65,14 +90,17 @@ async function update() {
     controls();
     retry.textContent = attempt?.accepted ? "Check again" : "Try again";
     retry.hidden = !showRetry;
+    if (interactive) showFeedback(keyboard && (showRetry ? retry : keyboardTarget));
   }
 }
+let keyboardSubmit = false;
+reserve.addEventListener("click", event => { keyboardSubmit = event.detail === 0; });
 document.querySelector("form").addEventListener("submit", event => {
   event.preventDefault();
   if (working || attempt || reserve.disabled) return;
   attempt = {attemptId:crypto.randomUUID(), productId, quantity:Number(quantity.value)};
   sessionStorage.setItem("orchard-attempt",JSON.stringify(attempt));
-  update();
+  update({interactive:true, keyboard:keyboardSubmit});
 });
-retry.addEventListener("click",update);
+retry.addEventListener("click", event => update({interactive:true, keyboard:event.detail === 0}));
 update();
