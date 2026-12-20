@@ -67,3 +67,17 @@ docker compose down -v
 With Docker Compose v2, Python 3 and ports 5080 and 5081 free, run `python3 tests/recovery.py`. The script creates a disposable Compose project and removes its volumes on exit. It stops Inventory, submits one synthetic attempt through Orders, and observes a ready intent in RabbitMQ after the Orders outbox empties. It replaces the broker container with its volume attached, verifies the intent is still ready, starts Inventory and checks the original attempt and remaining stock. Compose pins the hostname to `broker` so the replacement node opens the same RabbitMQ data directory. This covers volumes initialized with the stable hostname. Existing installations with an older generated node name require migration before recreation.
 
 The storefront pauses after eight pending status reads. **Check again** reads the original accepted attempt. If initial submission was interrupted before acknowledgement, **Try again** retries with the original idempotency key.
+
+## Submitting an order while RabbitMQ is offline
+
+On 2026-12-20, a manual check on a disposable Compose stack with both services, PostgreSQL and RabbitMQ verified that Orders accepted a request for two journals while the broker was offline. After restart, the original attempt completed without a second POST. Tested revision: `8f6e61156dc145ee5817dfa59cd6136909adbe3d`.
+
+| Observation (UTC) | Orders response | Matching Orders outbox rows | Available journals | Reservations |
+|---|---|---:|---:|---:|
+| Healthy baseline | — | — | 3 | 0 |
+| 09:18:54, broker offline | POST returned `202`. GET returned `pending` with no reservation ID. | 1 | 3 | 0 |
+| 09:18:58, after restart | GET returned `reserved` for the original attempt. | 0 | 1 | 1 for two units |
+
+Replaying the same POST after recovery returned `202` and preserved the reservation ID. Reusing the ID with quantity `1` returned `409`. Stock, reservations and the outbox stayed at their post-recovery counts.
+
+[Reproduce the offline submission](docs/broker-offline-submission.md) to inspect the intent in PostgreSQL before publication. The [broker recreation check](tests/recovery.py) examines an intent already queued in RabbitMQ. The ten-request Inventory concurrency check used independent requests. This manual run did not force broker redelivery.
