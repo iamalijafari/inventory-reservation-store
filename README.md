@@ -4,6 +4,10 @@
 
 A small stationery storefront with a real reservation workflow. Orders serves the handcrafted storefront and accepts attempts. Inventory owns the stock ledger. Each ASP.NET Core service owns a PostgreSQL database. RabbitMQ carries reservation intents and outcomes.
 
+## Interactive Failure Lab
+
+Explore the [Interactive Failure Lab](https://failure-lab.iamalijafari.chatgpt.site) for browser-based educational simulations of broker downtime and the transactional outbox, idempotency and message redelivery, and concurrent stock reservations. These are simulations, not live infrastructure.
+
 ## Storefront demo
 
 Start with three journals in stock. Reserve the last three, and the storefront confirms the reservation and marks the product sold out.
